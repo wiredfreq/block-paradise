@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#151515">
+    
+    <link rel="manifest" href="manifest.json">
+    <title>Block Paradise</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-dark: #111111;
+            --bg-panel: #222222;
+            --digital-green: #00ff00;
+            --neon-yellow: #ffff00;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image: linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 20px 20px;
+            font-family: 'Press Start 2P', monospace;
+            touch-action: none;
+            overscroll-behavior: none;
+            user-select: none;
+            -webkit-user-select: none;
+            color: #ddd;
+            height: 100dvh;
+            overflow: hidden;
+            position: relative;
+            padding-top: env(safe-area-inset-top);
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Font Settings */
+        body.font-ko { font-family: 'Galmuri9', sans-serif; }
+        body.font-ko .pixel-btn { font-size: 14px !important; font-weight: bold; padding: 0; }
+        body.font-ko .text-xs { font-size: 12px !important; }
+        body.font-ko .header-label { font-size: 11px !important; }
+        .font-en-only { font-family: 'Press Start 2P', monospace !important; }
+
+        /* UI Components */
+        .pixel-cut {
+            clip-path: polygon(2px 0, calc(100% - 2px) 0, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 0 calc(100% - 2px), 0 2px);
+        }
+        .main-title { font-size: 2.5rem; color: #fff; text-shadow: 4px 4px 0px #333; letter-spacing: -2px; line-height: 1.2; }
+        .pixel-box { background: var(--bg-panel); border: 1px solid #444; filter: drop-shadow(3px 3px 0px #000); box-sizing: border-box; }
+        .pixel-btn {
+            background: #333; border: 1px solid #777; color: #fff; transition: transform 0.1s; cursor: pointer; text-align: center;
+            filter: drop-shadow(3px 3px 0px #000); font-size: 14px; display: flex; align-items: center; justify-content: center; height: 48px; 
+        }
+        .pixel-btn:active { transform: translate(2px, 2px); filter: drop-shadow(1px 1px 0px #000); }
+        .pixel-btn:hover { background: #444; border-color: #fff; }
+        .pixel-btn.survival-btn { border-color: #a00; color: #ff5555; }
+        .close-btn {
+            position: absolute; top: 10px; right: 10px; width: 24px; height: 24px; background: #ff0055; border: 2px solid #fff; color: white;
+            display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 60; font-size: 10px; box-shadow: 2px 2px 0 #000;
+        }
+        .close-btn:active { transform: translate(2px, 2px); box-shadow: none; }
+
+        /* Game Grid & Blocks */
+        .grid-cell { background-color: #1a1a1a; border: 1px solid #333; }
+        .filled-block { box-shadow: inset 2px 2px 0px rgba(255,255,255,0.2), inset -2px -2px 0px rgba(0,0,0,0.3); }
+        .dragging-clone { position: fixed; z-index: 9999; pointer-events: none; opacity: 0.9; transform-origin: center center; transform: scale(1.05); filter: drop-shadow(5px 5px 0px rgba(0,0,0,0.5)); }
+        .stone-block { background-color: #444 !important; border: 2px solid #000 !important; color: #ff0000; position: relative; overflow: hidden; }
+        .stone-block::after { content: 'X'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 10px; color: #ff5555; }
+        .ghost { opacity: 0.3; background-color: currentColor !important; }
+
+        /* Effects & Animations */
+        .combo-text { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); font-size: 2rem; font-weight: bold; z-index: 50; pointer-events: none; text-shadow: 3px 3px 0 #000; white-space: nowrap; letter-spacing: 2px; }
+        .combo-good { color: #00ffff; animation: popup-fade 0.8s ease-out forwards; }
+        .combo-great { color: #00ff00; font-size: 2.5rem; animation: popup-fade 0.8s ease-out forwards; }
+        .combo-perfect { color: #ff00ff; font-size: 3rem; animation: popup-shake 0.8s ease-out forwards; }
+        .combo-awesome { color: #ffff00; font-size: 3.5rem; animation: popup-shake-hard 1s ease-out forwards; }
+        @keyframes popup-fade { 0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; } 50% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; } 100% { transform: translate(-50%, -150%) scale(1); opacity: 0; } }
+        @keyframes popup-shake { 0% { transform: translate(-50%, -50%) scale(0.5) rotate(0deg); opacity: 0; } 20% { transform: translate(-55%, -50%) scale(1.2) rotate(-5deg); opacity: 1; } 100% { transform: translate(-50%, -150%) scale(1) rotate(0deg); opacity: 0; } }
+        @keyframes popup-shake-hard { 0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; } 10% { transform: translate(-52%, -52%) scale(1.5); opacity: 1; } 100% { transform: translate(-50%, -200%) scale(1.2); opacity: 0; } }
+        
+        .time-bonus { position: absolute; left: 50%; top: 15%; transform: translateX(-50%); color: #00ff00; font-size: 1.5rem; text-shadow: 2px 2px 0 #000; animation: float-up 1s ease-out forwards; z-index: 60; pointer-events: none; }
+        @keyframes float-up { 0% { transform: translate(-50%, 0) scale(1); opacity: 1; } 100% { transform: translate(-50%, -50px) scale(1.5); opacity: 0; } }
+        
+        .timer-urgent { color: #ff0055 !important; animation: pulse-fast 0.5s infinite alternate; }
+        @keyframes pulse-fast { from { opacity: 1; } to { opacity: 0.5; } }
+        .timer-added { color: #00ff00 !important; transform: scale(1.2); transition: all 0.2s; }
+        
+        .rotate-anim { animation: rotate-pixel 0.1s steps(4); }
+        @keyframes rotate-pixel { 0% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
+        
+        .cleared { animation: flash-white 0.2s steps(2) 3; } 
+        @keyframes flash-white { 0% { background-color: #fff; } 50% { background-color: transparent; } 100% { background-color: #fff; } }
+        
+        .drop-bounce { animation: drop-thud 0.2s ease-out; } 
+        @keyframes drop-thud { 0% { transform: scale(0.95); } 100% { transform: scale(1); } }
+        
+        .shake-screen { animation: screen-shake 0.3s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes screen-shake { 10%, 90% { transform: translate3d(-2px, 0, 0); } 20%, 80% { transform: translate3d(4px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-6px, 0, 0); } 40%, 60% { transform: translate3d(6px, 0, 0); } }
+
+        .hammer-mode { cursor: crosshair; }
+        .hammer-effect { background-color: #fff !important; transition: none; }
+
+        /* Power Hammer Bar */
+        #hammer-bar-container { border: 1px solid #444; background: #000; height: 40px; position: relative; width: 100%; margin-bottom: 10px; cursor: pointer; transition: border-color 0.2s; }
+        #hammer-bar { height: 100%; background: #333; width: 0%; transition: width 0.3s ease; position: absolute; top: 0; left: 0; z-index: 0; }
+        .hammer-ready #hammer-bar { background: linear-gradient(90deg, #ff4500, #ffcc00); box-shadow: 0 0 10px #ff4500, 0 0 20px #ff0000; animation: burn-glow 0.3s infinite alternate; }
+        @keyframes burn-glow { from { filter: brightness(1) blur(0.5px); box-shadow: 0 0 5px #ff4500; } to { filter: brightness(1.5) blur(1px); box-shadow: 0 0 15px #ff0000, 0 0 5px #ffff00; } }
+        .hammer-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 10; color: #fff; letter-spacing: 2px; font-size: 12px; }
+        .hammer-ready .hammer-label { color: #ffff00; text-shadow: 0 0 5px #ff0000; }
+
+        /* Modals */
+        .tutorial-card, .new-record-box { background: #222; border: 1px solid #555; padding: 20px; text-align: center; filter: drop-shadow(5px 5px 0px rgba(0,0,0,0.5)); }
+        #new-record-modal { background-color: rgba(0,0,0,0.95); z-index: 70; }
+        .new-record-box { border: 2px solid #fff; box-shadow: 0 0 10px #fff, 0 0 20px var(--neon-pink), inset 0 0 10px var(--neon-pink); animation: neon-pulse 1.5s infinite alternate; padding: 40px; }
+        @keyframes neon-pulse { from { border-color: #fff; } to { border-color: #ccffff; } }
+        .new-record-title { font-size: 1.5rem; color: #fff; margin-bottom: 20px; line-height: 1.5; text-shadow: 0 0 5px #fff; }
+        .new-record-score { font-size: 3rem; color: var(--neon-yellow); margin-bottom: 30px; text-shadow: 0 0 5px var(--neon-yellow); }
+        
+        .ranking-list { list-style: none; padding: 0; margin: 10px 0; text-align: left; font-size: 10px; width: 100%; }
+        .ranking-list li { display: flex; justify-content: space-between; padding: 8px 10px; border-bottom: 1px dashed #444; }
+        .ranking-list li:last-child { border-bottom: none; }
+        .ranking-list li.my-score { background: rgba(255, 255, 0, 0.15); color: var(--neon-yellow); border: 1px solid var(--neon-yellow); }
+        
+        /* Music Player & Header */
+        .music-player-box { border: 1px solid #444; background: #000; display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; width: 100%; max-width: 450px; margin: 0 auto 10px auto; }
+        .equalizer { display: flex; align-items: flex-end; gap: 3px; height: 12px; margin-right: 8px; }
+        .eq-bar { width: 3px; background-color: var(--digital-green); height: 20%; }
+        .music-playing .eq-bar:nth-child(1) { animation: eq-bounce-1 0.4s infinite ease-in-out alternate; }
+        .music-playing .eq-bar:nth-child(2) { animation: eq-bounce-2 0.3s infinite ease-in-out alternate; animation-delay: 0.1s; }
+        .music-playing .eq-bar:nth-child(3) { animation: eq-bounce-3 0.5s infinite ease-in-out alternate; animation-delay: 0.05s; }
+        @keyframes eq-bounce-1 { 0% { height: 20%; } 50% { height: 80%; } 100% { height: 40%; } }
+        @keyframes eq-bounce-2 { 0% { height: 30%; } 50% { height: 100%; } 100% { height: 50%; } }
+        @keyframes eq-bounce-3 { 0% { height: 40%; } 50% { height: 60%; } 100% { height: 90%; } }
+        
+        .music-title { font-size: 10px; color: var(--digital-green); white-space: nowrap; }
+        .music-controls { display: flex; gap: 15px; align-items: center; }
+        .music-btn { color: #555; cursor: pointer; font-size: 14px; } .music-btn:hover { color: #fff; }
+
+        .game-ui-width { width: 100%; max-width: 450px; margin: 0 auto; }
+        .game-header { display: flex; justify-content: space-between; align-items: flex-end; padding: 20px 10px 10px 10px; width: 100%; max-width: 450px; margin: 0 auto; border-bottom: 1px solid #333; margin-bottom: 10px; }
+        .header-col { flex: 1; display: flex; flex-direction: column; }
+        .header-col.left { align-items: flex-start; }
+        .header-col.center { align-items: center; }
+        .header-col.right { align-items: flex-end; }
+        .header-label { font-size: 11px; color: #555; margin-bottom: 5px; }
+        .header-value { font-size: 18px; color: #fff; }
+    </style>
+</head>
+<body class="h-[100dvh] flex flex-col relative z-10 overflow-hidden bg-[#111]">
+    
+    <!-- Start Screen -->
+    <div id="start-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 bg-[#111]">
+        <div class="text-center mb-12">
+            <h1 class="main-title mb-4 font-en-only">BLOCK PARADISE</h1>
+            <p class="text-xs text-gray-500 tracking-widest mt-4 font-en-only">version 1.0</p>
+        </div>
+        <div class="grid grid-cols-1 gap-4 w-full max-w-xs text-xs">
+            <button onclick="selectLevel('EASY')" class="pixel-btn pixel-cut font-bold justify-center text-green-400 border-green-900" data-lang-key="EASY">EASY</button>
+            <button onclick="selectLevel('NORMAL')" class="pixel-btn pixel-cut font-bold justify-center text-blue-400 border-blue-900" data-lang-key="NORMAL">NORMAL</button>
+            <button onclick="selectLevel('HARD')" class="pixel-btn pixel-cut font-bold justify-center text-purple-400 border-purple-900" data-lang-key="HARD">HARD</button>
+            <button onclick="selectLevel('SURVIVAL')" class="pixel-btn pixel-cut survival-btn font-bold justify-center" data-lang-key="SURVIVAL">SURVIVAL</button>
+        </div>
+        <div class="mt-8 flex w-full max-w-xs gap-2">
+            <button onclick="openTutorial()" class="flex-1 pixel-btn pixel-cut text-yellow-400 border-yellow-900 text-[10px] justify-center" data-lang-key="HOW_TO_PLAY">HOW TO PLAY</button>
+            <button onclick="toggleLanguage()" class="w-12 pixel-btn pixel-cut text-gray-400 border-gray-700 justify-center">
+                <i class="fas fa-globe" style="transform: scale(1.3);"></i>
+            </button>
+        </div>
+        <div class="mt-6 text-[12px] text-gray-600 text-center leading-loose font-en-only">
+            <span>INSERT COIN</span><br>
+            <span>🔊 SOUND REQUIRED</span>
+        </div>
+    </div>
+
+    <!-- Tutorial Modal -->
+    <div id="tutorial-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/90 hidden">
+        <div class="tutorial-card pixel-cut max-w-sm w-full mx-6 relative">
+            <h2 class="text-lg text-yellow-400 mb-6" data-lang-key="HOW_TO_PLAY_TITLE">HOW TO PLAY</h2>
+            <div class="mb-4 text-center text-xs text-gray-300 space-y-4">
+                <div class="border-b border-[#444] pb-2" data-lang-key="TUT_1">TAP SHAPE TO ROTATE</div>
+                <div class="border-b border-[#444] pb-2" data-lang-key="TUT_2">DRAG TO GRID</div>
+                <div class="leading-loose">
+                    <span class="text-yellow-500" data-lang-key="TUT_3_1">FILL GAUGE & TAP BAR</span><br>
+                    <span data-lang-key="TUT_3_2">TO USE POWER HAMMER</span>
+                </div>
+            </div>
+            <button onclick="closeTutorial()" class="pixel-btn pixel-cut w-2/3 mx-auto text-sm text-gray-400 border-gray-700 justify-center" style="height: 40px;" data-lang-key="CLOSE">CLOSE</button>
+        </div>
+    </div>
+
+    <!-- New Record Modal -->
+    <div id="new-record-modal" class="fixed inset-0 z-[60] flex items-center justify-center hidden cursor-pointer">
+        <div class="new-record-box pixel-cut bg-black">
+            <div class="text-yellow-300 text-2xl mb-2" data-lang-key="NEW_RECORD">★ NEW RECORD ★</div>
+            <div class="text-4xl text-white mb-4 font-en-only" id="new-record-score">0</div>
+            <div class="text-[10px] text-gray-500 animate-bounce" data-lang-key="TAP_CONTINUE">TAP TO CONTINUE</div>
+        </div>
+    </div>
+
+    <!-- Game Header -->
+    <header class="game-header">
+        <div class="header-col left" onclick="showStartScreen()">
+            <div class="header-label cursor-pointer hover:text-white"><i class="fas fa-chevron-left mr-1"></i> <span data-lang-key="HOME">HOME</span></div>
+            <div id="level-display" class="header-value text-green-400">NORMAL</div>
+        </div>
+        <div class="header-col center">
+            <div class="header-label" data-lang-key="TIME">TIME</div>
+            <div id="timer-display" class="header-value font-en-only">--.-</div>
+            <div id="timer-container" class="hidden"></div>
+        </div>
+        <div class="header-col right">
+            <div class="header-label" data-lang-key="SCORE">SCORE</div>
+            <div id="current-score" class="header-value text-yellow-400 font-en-only">00000</div>
+        </div>
+    </header>
+
+    <!-- Main Game Area -->
+    <main class="flex-1 flex flex-col items-center w-full max-w-lg mx-auto relative px-4 z-10 overflow-hidden">
+        <!-- Music Player -->
+        <div class="music-player-box">
+            <div class="flex items-center">
+                <div class="equalizer"><div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div></div>
+                <span id="music-title" class="music-title font-en-only">ARCADE MEMORY</span>
+            </div>
+            <div class="music-controls">
+                <i class="fas fa-step-backward music-btn" onclick="musicPlayer.prev()"></i>
+                <i class="fas fa-play music-btn" id="music-play-btn" onclick="musicPlayer.toggle()"></i>
+                <i class="fas fa-step-forward music-btn" onclick="musicPlayer.next()"></i>
+            </div>
+        </div>
+        <!-- Power Hammer -->
+        <div class="game-ui-width">
+            <div id="hammer-bar-container" onclick="toggleHammerMode()">
+                <div id="hammer-bar"></div>
+                <div class="hammer-label" data-lang-key="POWER_HAMMER">POWER HAMMER</div>
+            </div>
+            <button id="hammer-btn" style="display:none;"></button> 
+        </div>
+        <!-- Board -->
+        <div id="board-container" class="pixel-box p-1 shrink-1 select-none relative bg-[#000] game-ui-width aspect-square">
+            <div id="hammer-overlay" class="absolute inset-0 bg-red-900/30 z-20 hidden flex items-center justify-center pointer-events-none">
+                <span class="text-red-500 text-xs animate-pulse" data-lang-key="DESTROY">DESTROY!</span>
+            </div>
+            <div id="game-board" class="grid grid-cols-10 grid-rows-10 gap-[1px] w-full h-full bg-black/80"></div>
+        </div>
+        <!-- Piece Dock -->
+        <div id="piece-dock" class="game-ui-width flex justify-around items-center shrink-0 relative z-10 mt-4 h-24"></div>
+    </main>
+    <div class="h-10 w-full shrink-0"></div>
+
+    <!-- Game Over Modal -->
+    <div id="game-over-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/90 hidden">
+        <div class="pixel-box pixel-cut p-8 text-center max-w-sm w-full mx-6">
+            <h2 class="text-2xl text-pink-500 mb-6 animate-pulse" id="game-over-title" data-lang-key="GAME_OVER">GAME OVER</h2>
+            <div class="mb-8">
+                <p class="text-xs text-cyan-400 mb-2" data-lang-key="FINAL_SCORE">FINAL SCORE</p>
+                <p class="text-2xl text-yellow-400 font-en-only" id="final-score">0</p>
+            </div>
+            <div class="mb-6 w-full bg-black/50 p-2 pixel-cut">
+                <p class="text-[10px] text-yellow-400 mb-2 border-b border-gray-700 pb-1" data-lang-key="TOP_RANKING">TOP 5 RANKING</p>
+                <ul id="ranking-board" class="ranking-list w-full font-en-only"></ul>
+            </div>
+            <button onclick="restartGame()" class="pixel-btn pixel-cut w-full py-4 text-cyan-400 text-xs mb-4 border-cyan-800 justify-center" data-lang-key="RETRY">INSERT COIN (RETRY)</button>
+            <button onclick="showStartScreen()" class="pixel-btn pixel-cut w-full py-3 text-gray-400 text-xs border-gray-700 justify-center" data-lang-key="QUIT">QUIT</button>
+        </div>
+    </div>
+
+    <script>
+        // --- CONSTANTS ---
+        const GRID_SIZE = 10;
+        const COLORS = { I: '#00ffff', J: '#0000ff', L: '#ff7700', O: '#ffff00', S: '#00ff00', T: '#aa00ff', Z: '#ff0000', line2: '#ff0088', line3: '#00ff99', corner: '#cc00ff', stone: '#555555' };
+        const SHAPES_EASY = [
+            { type: 'I', cells: [[0,0], [0,1], [0,2], [0,3]], color: COLORS.I }, { type: 'J', cells: [[0,0], [1,0], [1,1], [1,2]], color: COLORS.J },
+            { type: 'L', cells: [[0,2], [1,0], [1,1], [1,2]], color: COLORS.L }, { type: 'O', cells: [[0,0], [0,1], [1,0], [1,1]], color: COLORS.O },
+            { type: 'line2', cells: [[0,0], [0,1]], color: COLORS.line2 }, { type: 'line3', cells: [[0,0], [0,1], [0,2]], color: COLORS.line3 }, { type: 'corner', cells: [[0,0], [0,1], [1,0]], color: COLORS.corner }
+        ];
+        const SHAPES_STD = [
+            { type: 'I', cells: [[0,0], [0,1], [0,2], [0,3]], color: COLORS.I }, { type: 'J', cells: [[0,0], [1,0], [1,1], [1,2]], color: COLORS.J },
+            { type: 'L', cells: [[0,2], [1,0], [1,1], [1,2]], color: COLORS.L }, { type: 'O', cells: [[0,0], [0,1], [1,0], [1,1]], color: COLORS.O },
+            { type: 'S', cells: [[0,1], [0,2], [1,0], [1,1]], color: COLORS.S }, { type: 'T', cells: [[0,1], [1,0], [1,1], [1,2]], color: COLORS.T },
+            { type: 'Z', cells: [[0,0], [0,1], [1,1], [1,2]], color: COLORS.Z }, { type: 'line2', cells: [[0,0], [0,1]], color: COLORS.line2 },
+            { type: 'line3', cells: [[0,0], [0,1], [0,2]], color: COLORS.line3 }, { type: 'corner', cells: [[0,0], [0,1], [1,0]], color: COLORS.corner }
+        ];
+        const LEVEL_CONFIG = {
+            EASY: { startTime: 0, bonus: [], shapes: 'EASY', stone: false }, NORMAL: { startTime: 120, bonus: [2, 4, 6, 8], shapes: 'STD', stone: false },
+            HARD: { startTime: 80, bonus: [5, 10, 15, 20], shapes: 'STD', stone: false }, SURVIVAL: { startTime: 60, bonus: [3, 7, 10, 15], shapes: 'STD', stone: true }
+        };
+        const MAX_HAMMER_GAUGE = 100;
+
+        // --- DOM ---
+        const board = document.getElementById('game-board'), pieceDock = document.getElementById('piece-dock'), scoreEl = document.getElementById('current-score');
+        const gameOverModal = document.getElementById('game-over-modal'), finalScoreEl = document.getElementById('final-score'), gameOverTitle = document.getElementById('game-over-title');
+        const hammerBar = document.getElementById('hammer-bar'), hammerBarContainer = document.getElementById('hammer-bar-container'), hammerBtn = document.getElementById('hammer-btn'), hammerOverlay = document.getElementById('hammer-overlay'), boardContainer = document.getElementById('board-container');
+        const startScreen = document.getElementById('start-screen'), tutorialModal = document.getElementById('tutorial-modal');
+        const levelDisplay = document.getElementById('level-display'), timerDisplay = document.getElementById('timer-display'), timerContainer = document.getElementById('timer-container');
+        const newRecordModal = document.getElementById('new-record-modal'), newRecordScoreEl = document.getElementById('new-record-score'), rankingBoard = document.getElementById('ranking-board');
+
+        // --- STATE ---
+        let gridState = [], score = 0, isGameOver = false, currentLevel = 'NORMAL', hammerGauge = 0, isHammerMode = false, survivalFailCount = 0, timeLeft = 100.0, timerInterval = null, activePointer = null;
+
+        // --- LOCALIZATION ---
+        let currentLang = 'EN';
+        const TRANSLATIONS = {
+            EN: { EASY: "EASY", NORMAL: "NORMAL", HARD: "HARD", SURVIVAL: "SURVIVAL", HOW_TO_PLAY: "HOW TO PLAY", HOW_TO_PLAY_TITLE: "HOW TO PLAY", TUT_1: "TAP SHAPE TO ROTATE", TUT_2: "DRAG TO GRID", TUT_3_1: "FILL GAUGE & TAP BAR", TUT_3_2: "TO USE POWER HAMMER", CLOSE: "CLOSE", NEW_RECORD: "★ NEW RECORD ★", TAP_CONTINUE: "TAP TO CONTINUE", HOME: "HOME", TIME: "TIME", SCORE: "SCORE", POWER_HAMMER: "POWER HAMMER", DESTROY: "DESTROY!", GAME_OVER: "GAME OVER", FINAL_SCORE: "FINAL SCORE", TOP_RANKING: "TOP 5 RANKING", RETRY: "INSERT COIN (RETRY)", QUIT: "QUIT", TIME_OVER: "TIME OVER", NO_MOVES: "NO MOVES" },
+            KO: { EASY: "쉬움", NORMAL: "보통", HARD: "어려움", SURVIVAL: "서바이벌", HOW_TO_PLAY: "게임 방법", HOW_TO_PLAY_TITLE: "게임 방법", TUT_1: "도형을 눌러 회전", TUT_2: "그리드로 드래그", TUT_3_1: "게이지 채우고 바 터치", TUT_3_2: "파워 해머 사용", CLOSE: "닫기", NEW_RECORD: "★ 신기록 달성 ★", TAP_CONTINUE: "터치하여 계속하기", HOME: "홈", TIME: "시간", SCORE: "점수", POWER_HAMMER: "파워 해머", DESTROY: "파괴!", GAME_OVER: "게임 오버", FINAL_SCORE: "최종 점수", TOP_RANKING: "상위 5 랭킹", RETRY: "다시 하기", QUIT: "나가기", TIME_OVER: "시간 종료", NO_MOVES: "이동 불가" }
+        };
+
+        function toggleLanguage() {
+            triggerHaptic(5); currentLang = currentLang === 'EN' ? 'KO' : 'EN';
+            document.body.classList.toggle('font-ko', currentLang === 'KO'); applyTranslations();
+        }
+        function applyTranslations() {
+            const t = TRANSLATIONS[currentLang];
+            document.querySelectorAll('[data-lang-key]').forEach(el => { if (t[el.dataset.langKey]) el.innerText = t[el.dataset.langKey]; });
+            const levelMap = { 'EASY': 'EASY', 'NORMAL': 'NORMAL', 'HARD': 'HARD', 'SURVIVAL': 'SURVIVAL' };
+            if(levelMap[currentLevel]) document.getElementById('level-display').innerText = t[levelMap[currentLevel]];
+        }
+
+        function triggerHaptic(pattern) { if (navigator.vibrate) navigator.vibrate(pattern); }
+
+        // --- CORE LOGIC ---
+        function showStartScreen() {
+            startScreen.classList.remove('hidden'); tutorialModal.classList.add('hidden'); gameOverModal.classList.add('hidden'); newRecordModal.classList.add('hidden');
+            musicPlayer.pause(); stopTimer();
+            document.body.addEventListener('click', ()=>{ if(audioCtx.state==='suspended') audioCtx.resume(); }, {once:true});
+        }
+        function openTutorial() { triggerHaptic(5); tutorialModal.classList.remove('hidden'); }
+        function closeTutorial() { triggerHaptic(5); tutorialModal.classList.add('hidden'); }
+        
+        function selectLevel(lv) {
+            triggerHaptic(10); currentLevel = lv; startScreen.classList.add('hidden');
+            levelDisplay.textContent = TRANSLATIONS[currentLang][lv]; startGame();
+        }
+        function startGame() {
+            isGameOver = false; score = 0; hammerGauge = 0; survivalFailCount = 0;
+            updateScore(0); updateHammer(); initGrid(); pieceDock.innerHTML = ''; spawnPieces();
+            gameOverModal.classList.add('hidden'); newRecordModal.classList.add('hidden');
+            isHammerMode = false; boardContainer.classList.remove('hammer-mode'); hammerOverlay.classList.add('hidden');
+            stopTimer();
+            const cfg = LEVEL_CONFIG[currentLevel];
+            if(cfg.startTime > 0) { timerDisplay.classList.remove('hidden'); timeLeft = cfg.startTime; updateTimer(); startTimer(); }
+            else { timerDisplay.innerText = '--.-'; }
+            if(audioCtx.state==='suspended') audioCtx.resume(); musicPlayer.startRandom();
+        }
+        function restartGame() { triggerHaptic(10); startGame(); }
+        function gameOver(msg) {
+            isGameOver = true; stopTimer(); musicPlayer.stop();
+            gameOverTitle.innerText = msg; finalScoreEl.innerText = score;
+            const res = saveScore(currentLevel, score); updateRankingUI(currentLevel, score);
+            if(res.isNewRecord) showNewRecordModal(); else { gameOverModal.classList.remove('hidden'); playSound('gameover'); triggerHaptic([50, 50, 100]); }
+        }
+
+        function updateScore(s) { scoreEl.innerText = s.toString().padStart(5,'0'); }
+        function updateHammer() {
+            hammerBar.style.width = `${Math.min(100, hammerGauge)}%`;
+            if(hammerGauge >= 100) { hammerBarContainer.classList.add('hammer-ready'); hammerBtn.disabled = false; }
+            else { hammerBarContainer.classList.remove('hammer-ready'); hammerBtn.disabled = true; if(isHammerMode) toggleHammerMode(); }
+        }
+        function updateTimer() { timerDisplay.innerText = timeLeft.toFixed(1); timerDisplay.className = timeLeft < 10 ? 'header-value timer-urgent font-en-only' : 'header-value font-en-only'; }
+        function startTimer() {
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if(isGameOver) return;
+                timeLeft -= 0.1;
+                if(timeLeft <= 10 && timeLeft > 0 && Math.floor(timeLeft*10)%10 === 0) playSound('place', 0.5);
+                if(timeLeft <= 0) { timeLeft=0; gameOver(TRANSLATIONS[currentLang]['TIME_OVER']); }
+                updateTimer();
+            }, 100);
+        }
+        function stopTimer() { if(timerInterval) { clearInterval(timerInterval); timerInterval=null; } }
+        function addTime(s) {
+            timeLeft += s; updateTimer(); timerDisplay.classList.add('timer-added');
+            setTimeout(()=>timerDisplay.classList.remove('timer-added'), 200);
+            const d = document.createElement('div'); d.className = 'time-bonus'; d.textContent = `+${s}s`; document.body.appendChild(d); setTimeout(()=>d.remove(), 1000);
+        }
+
+        // --- GRID ---
+        function initGrid() {
+            board.innerHTML = ''; gridState = Array(GRID_SIZE).fill().map(()=>Array(GRID_SIZE).fill(0));
+            for(let r=0; r<GRID_SIZE; r++) for(let c=0; c<GRID_SIZE; c++) {
+                const d = document.createElement('div'); d.className = 'grid-cell'; d.dataset.r = r; d.dataset.c = c; d.onclick = () => handleHammer(r,c); board.appendChild(d);
+            }
+        }
+        function updateGridVisuals() {
+            for(let r=0; r<GRID_SIZE; r++) for(let c=0; c<GRID_SIZE; c++) {
+                const cell = board.children[r*GRID_SIZE+c], col = gridState[r][c];
+                cell.className = 'grid-cell'; cell.style.backgroundColor = ''; cell.style.color = '';
+                if(col !== 0) {
+                    if(col === COLORS.stone) cell.className = 'stone-block w-full h-full';
+                    else { cell.className = 'filled-block w-full h-full'; cell.style.backgroundColor = col; cell.style.color = col; }
+                }
+            }
+        }
+        
+        // --- PIECES ---
+        function spawnPieces() {
+            if(isGameOver) return;
+            pieceDock.innerHTML = '';
+            const set = (LEVEL_CONFIG[currentLevel].shapes === 'EASY') ? SHAPES_EASY : SHAPES_STD;
+            for(let i=0; i<3; i++) {
+                const data = JSON.parse(JSON.stringify(set[Math.floor(Math.random()*set.length)]));
+                createPiece(data);
+            }
+            checkGameOver();
+        }
+        function createPiece(data) {
+            const wrap = document.createElement('div'); wrap.className = 'w-1/3 h-full relative p-1 cursor-pointer flex items-center justify-center';
+            const el = document.createElement('div'); el.className = 'touch-none transition-transform duration-100 active:scale-95';
+            el.dataset.shape = JSON.stringify(data); renderPiece(el, data, 18);
+            wrap.appendChild(el); pieceDock.appendChild(wrap);
+            wrap.addEventListener('mousedown', e => startDrag(e, el, wrap)); wrap.addEventListener('touchstart', e => startDrag(e, el, wrap), {passive:false});
+        }
+        function renderPiece(el, data, size) {
+            el.innerHTML = '';
+            const rows = Math.max(...data.cells.map(c=>c[0])) + 1, cols = Math.max(...data.cells.map(c=>c[1])) + 1;
+            el.style.display = 'grid'; el.style.gridTemplateColumns = `repeat(${cols}, ${size}px)`; el.style.gap = '1px';
+            for(let r=0; r<rows; r++) for(let c=0; c<cols; c++) {
+                const d = document.createElement('div');
+                if(data.cells.some(ce => ce[0]===r && ce[1]===c)) { d.className = 'filled-block w-full h-full'; d.style.height = `${size}px`; d.style.backgroundColor = data.color; d.style.color = data.color; }
+                else { d.style.width = `${size}px`; d.style.height = `${size}px`; }
+                el.appendChild(d);
+            }
+        }
+
+        // --- DRAG & DROP ---
+        function startDrag(e, el, wrap) {
+            if(isGameOver || isHammerMode) return;
+            if(e.type==='touchstart') e.preventDefault();
+            const touch = e.touches ? e.touches[0] : e;
+            activePointer = { el, wrap, startX: touch.clientX, startY: touch.clientY, isDragging: false, clone: null, shape: JSON.parse(el.dataset.shape) };
+            triggerHaptic(20);
+            document.addEventListener('mousemove', onMove); document.addEventListener('touchmove', onMove, {passive:false});
+            document.addEventListener('mouseup', onEnd); document.addEventListener('touchend', onEnd);
+        }
+        function onMove(e) {
+            if(!activePointer) return;
+            const touch = e.touches ? e.touches[0] : e;
+            if(!activePointer.isDragging) {
+                if(Math.hypot(touch.clientX - activePointer.startX, touch.clientY - activePointer.startY) > 5) {
+                    activePointer.isDragging = true;
+                    const clone = document.createElement('div'); clone.className = 'dragging-clone';
+                    const cellW = (board.offsetWidth - 9) / 10; renderPiece(clone, activePointer.shape, cellW);
+                    activePointer.dragOffsetX = cellW/2; activePointer.dragOffsetY = cellW*2.5;
+                    document.body.appendChild(clone); activePointer.clone = clone; activePointer.wrap.style.opacity = '0'; playSound('pick');
+                }
+            }
+            if(activePointer.isDragging) {
+                e.preventDefault();
+                const x = touch.clientX - activePointer.dragOffsetX, y = touch.clientY - activePointer.dragOffsetY;
+                activePointer.clone.style.left = x+'px'; activePointer.clone.style.top = y+'px';
+                checkHover(x, y);
+            }
+        }
+        function onEnd(e) {
+            if(!activePointer) return;
+            document.removeEventListener('mousemove', onMove); document.removeEventListener('touchmove', onMove);
+            document.removeEventListener('mouseup', onEnd); document.removeEventListener('touchend', onEnd);
+            if(activePointer.isDragging) {
+                if(activePointer.targetR != null) {
+                    placePiece(activePointer.shape, activePointer.targetR, activePointer.targetC);
+                    activePointer.wrap.remove(); activePointer.clone.remove(); playSound('place'); triggerHaptic(30);
+                    if(pieceDock.children.length === 0) setTimeout(spawnPieces, 200); else checkGameOver();
+                } else { activePointer.clone.remove(); activePointer.wrap.style.opacity = '1'; playSound('cancel'); }
+            } else {
+                const newCells = activePointer.shape.cells.map(([r,c]) => [c, -r]);
+                const minR = Math.min(...newCells.map(c=>c[0])), minC = Math.min(...newCells.map(c=>c[1]));
+                activePointer.shape.cells = newCells.map(([r,c]) => [r-minR, c-minC]);
+                activePointer.el.dataset.shape = JSON.stringify(activePointer.shape);
+                renderPiece(activePointer.el, activePointer.shape, 18);
+                activePointer.el.classList.remove('rotate-anim'); void activePointer.el.offsetWidth; activePointer.el.classList.add('rotate-anim');
+                playSound('rotate'); triggerHaptic(5);
+            }
+            clearGhost(); activePointer = null;
+        }
+        function checkHover(cloneX, cloneY) {
+            clearGhost();
+            const rect = board.getBoundingClientRect(), cellSize = (rect.width - 9)/10;
+            if(cloneX + cellSize < rect.left || cloneX > rect.right || cloneY + cellSize < rect.top || cloneY > rect.bottom) { activePointer.targetR = null; return; }
+            const relativeX = cloneX - rect.left + (cellSize * 0.5), relativeY = cloneY - rect.top + (cellSize * 0.5);
+            const c = Math.floor(relativeX / (cellSize + 1)), r = Math.floor(relativeY / (cellSize + 1));
+            if(canPlace(activePointer.shape, r, c)) { drawGhost(activePointer.shape, r, c); activePointer.targetR = r; activePointer.targetC = c; }
+            else { activePointer.targetR = null; }
+        }
+        function cancelDrag() {
+            if(activePointer) {
+                if(activePointer.clone) activePointer.clone.remove();
+                if(activePointer.wrap) activePointer.wrap.style.opacity='1';
+                clearGhost(); activePointer=null;
+                document.removeEventListener('mousemove', onMove); document.removeEventListener('touchmove', onMove);
+                document.removeEventListener('mouseup', onEnd); document.removeEventListener('touchend', onEnd);
+            }
+        }
+        window.addEventListener('blur', cancelDrag); window.addEventListener('touchcancel', cancelDrag);
+
+        // --- LOGIC HELPERS ---
+        function canPlace(s, r, c) { return s.cells.every(([dr,dc]) => { const nr=r+dr, nc=c+dc; return nr>=0 && nr<GRID_SIZE && nc>=0 && nc<GRID_SIZE && gridState[nr][nc]===0; }); }
+        function placePiece(s, r, c) { s.cells.forEach(([dr,dc]) => gridState[r+dr][c+dc] = s.color); updateGridVisuals(); score += s.cells.length; updateScore(score); checkLines(); }
+        function drawGhost(s, r, c) { s.cells.forEach(([dr,dc]) => { const cell = board.children[(r+dr)*GRID_SIZE + (c+dc)]; if(cell) { cell.classList.add('ghost'); cell.style.color = s.color; } }); }
+        function clearGhost() { Array.from(board.children).forEach(c => { c.classList.remove('ghost'); c.style.color = ''; }); }
+
+        function checkLines() {
+            const rows=[], cols=[];
+            for(let r=0; r<GRID_SIZE; r++) if(gridState[r].every(v=>v!==0)) rows.push(r);
+            for(let c=0; c<GRID_SIZE; c++) { let f=true; for(let r=0; r<GRID_SIZE; r++) if(gridState[r][c]===0) f=false; if(f) cols.push(c); }
+            const toClr = new Set();
+            rows.forEach(r => { for(let c=0; c<GRID_SIZE; c++) toClr.add(`${r},${c}`); });
+            cols.forEach(c => { for(let r=0; r<GRID_SIZE; r++) toClr.add(`${r},${c}`); });
+            
+            if(toClr.size > 0) {
+                const lines = rows.length + cols.length;
+                toClr.forEach(k => { const [r,c] = k.split(',').map(Number); gridState[r][c] = 0; board.children[r*GRID_SIZE+c].classList.add('cleared'); });
+                showCombo(lines); playSound('clear', lines); triggerHaptic([50, 30, 50]);
+                const cfg = LEVEL_CONFIG[currentLevel];
+                if(cfg.startTime > 0) addTime(cfg.bonus[Math.min(lines-1, 3)] || 5);
+                if(cfg.stone) { survivalFailCount=0; removeStones(lines); }
+                setTimeout(() => { updateGridVisuals(); const b = lines > 1 ? lines * 50 : 0; hammerGauge = Math.min(MAX_HAMMER_GAUGE, hammerGauge + (lines * 20)); updateHammer(); updateScore(score + (lines * 100) + b); }, 300); 
+            } else {
+                if(LEVEL_CONFIG[currentLevel].stone) { survivalFailCount++; if(survivalFailCount>=3) { spawnStone(); survivalFailCount=0; } }
+            }
+        }
+        function showCombo(n) {
+            const txt = {1:"GOOD", 2:"GREAT", 3:"PERFECT", 4:"AWESOME"}, cls = {1:"combo-good", 2:"combo-great", 3:"combo-perfect", 4:"combo-awesome"};
+            if(!txt[n]) return;
+            const d = document.createElement('div'); d.className = `combo-text ${cls[n]}`; d.innerText = txt[n];
+            document.body.appendChild(d); if(n===4) { document.body.classList.add('shake-screen'); setTimeout(()=>document.body.classList.remove('shake-screen'), 300); }
+            setTimeout(()=>d.remove(), 1000);
+        }
+        function spawnStone() {
+            const emps=[]; for(let r=0; r<GRID_SIZE; r++) for(let c=0; c<GRID_SIZE; c++) if(gridState[r][c]===0) emps.push({r,c});
+            if(emps.length) { const p = emps[Math.floor(Math.random()*emps.length)]; gridState[p.r][p.c] = COLORS.stone; updateGridVisuals(); playSound('thud'); }
+        }
+        function removeStones(n) {
+            let stones=[]; for(let r=0; r<GRID_SIZE; r++) for(let c=0; c<GRID_SIZE; c++) if(gridState[r][c]===COLORS.stone) stones.push({r,c});
+            stones.sort(()=>Math.random()-0.5); stones.slice(0, n).forEach(p => { gridState[p.r][p.c]=0; board.children[p.r*GRID_SIZE+p.c].classList.add('hammer-effect'); });
+            if(stones.length) { playSound('explosion'); setTimeout(() => { updateGridVisuals(); }, 100); }
+        }
+        function checkGameOver() {
+            const pieces = Array.from(pieceDock.children).map(w => JSON.parse(w.firstChild.dataset.shape));
+            if(pieces.length===0) return;
+            let possible = false;
+            for(let s of pieces) { for(let r=0; r<GRID_SIZE; r++) for(let c=0; c<GRID_SIZE; c++) if(canPlace(s, r, c)) { possible=true; break; } if(possible) break; }
+            if(!possible) { if(hammerGauge>=100 && !isHammerMode) toggleHammerMode(); else gameOver(TRANSLATIONS[currentLang]['NO_MOVES']); }
+        }
+
+        function showNewRecordModal() {
+            newRecordScoreEl.innerText = score.toString().padStart(5,'0'); newRecordModal.classList.remove('hidden'); playSound('clear', 4); triggerHaptic([50, 50, 100]);
+            newRecordModal.onclick = () => { newRecordModal.classList.add('hidden'); newRecordModal.onclick=null; gameOverModal.classList.remove('hidden'); playSound('gameover'); };
+        }
+        function toggleHammerMode() {
+            if (hammerGauge < 100 && !isHammerMode) { playSound('cancel'); return; }
+            isHammerMode = !isHammerMode; triggerHaptic(50);
+            boardContainer.classList.toggle('hammer-mode', isHammerMode); hammerOverlay.classList.toggle('hidden', !isHammerMode);
+        }
+        function handleHammer(r, c) {
+            if(!isHammerMode) return;
+            if(gridState[r][c] !== 0) { gridState[r][c] = 0; updateGridVisuals(); playSound('explosion'); triggerHaptic(80); hammerGauge = 0; updateHammer(); toggleHammerMode(); }
+            else { playSound('cancel'); }
+        }
+        
+        function getScores(lv) { return JSON.parse(localStorage.getItem(`BF_RANK_${lv}`) || '[]'); }
+        function saveScore(lv, s) {
+            if(s <= 0) return {rank:-1, isNewRecord:false};
+            const sc = getScores(lv); sc.push(s); sc.sort((a,b)=>b-a); const top5 = sc.slice(0,5);
+            localStorage.setItem(`BF_RANK_${lv}`, JSON.stringify(top5));
+            return {rank: top5.indexOf(s)+1, isNewRecord: top5[0]===s && top5.length>0};
+        }
+        function updateRankingUI(lv, nowScore) {
+            const sc = getScores(lv); let listHtml = '';
+            for(let i=0; i<5; i++) {
+                const s = sc[i], rankClass = i===0 ? 'text-yellow-500' : (i===1 ? 'text-gray-300' : (i===2 ? 'text-orange-400' : 'text-gray-600')), isMine = (s === nowScore && nowScore > 0); 
+                listHtml += s !== undefined ? `<li class="flex justify-between border-b border-gray-700 py-1 ${isMine ? 'my-score' : ''}"><span class="${rankClass}">${i+1}</span><span>${s}</span></li>` : `<li class="flex justify-between border-b border-gray-700 py-1"><span class="${rankClass}">${i+1}</span><span class="text-gray-800">---</span></li>`;
+            }
+            rankingBoard.innerHTML = listHtml;
+        }
+
+        // --- AUDIO ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)(), sfxGain = audioCtx.createGain(), bgmGain = audioCtx.createGain();
+        sfxGain.gain.value = 0.4; sfxGain.connect(audioCtx.destination); bgmGain.gain.value = 0.24; bgmGain.connect(audioCtx.destination);
+        let noiseBuf = null;
+        function createNoiseBuffer() { if(noiseBuf) return noiseBuf; const b = audioCtx.createBuffer(1, audioCtx.sampleRate*0.2, audioCtx.sampleRate), d = b.getChannelData(0); for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1; noiseBuf = b; return b; }
+        function playTone(freq, type, duration, vol=0.1) {
+            const osc = audioCtx.createOscillator(); osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            const gain = audioCtx.createGain(); gain.gain.setValueAtTime(vol, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.connect(gain); gain.connect(sfxGain); osc.start(); osc.stop(audioCtx.currentTime + duration);
+        }
+        function playNoise(duration, vol=0.2) {
+            const buffer = createNoiseBuffer(), noise = audioCtx.createBufferSource(), filter = audioCtx.createBiquadFilter(), gain = audioCtx.createGain();
+            noise.buffer = buffer; filter.type = 'bandpass'; filter.frequency.value = 1000; gain.gain.setValueAtTime(vol, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            noise.connect(filter); filter.connect(gain); gain.connect(sfxGain); noise.start();
+        }
+        function playSound(type, val=0) {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            const now = audioCtx.currentTime;
+            switch(type) {
+                case 'pick': playTone(880, 'square', 0.1, 0.05); break;
+                case 'rotate': playTone(660, 'square', 0.05, 0.05); break;
+                case 'place': playTone(220, 'sawtooth', 0.1, 0.1); playNoise(0.05, 0.1); break;
+                case 'cancel': playTone(150, 'sawtooth', 0.1, 0.1); break;
+                case 'thud': playNoise(0.1, 0.15); break;
+                case 'explosion': playNoise(0.3, 0.2); break;
+                case 'gameover': playTone(440, 'sawtooth', 1.0, 0.15); break;
+                case 'clear': 
+                    const notes = []; if(val>=1) notes.push(523.25); if(val>=2) notes.push(659.25); if(val>=3) notes.push(783.99); if(val>=4) notes.push(1046.50);
+                    notes.forEach((f, i) => {
+                        const o = audioCtx.createOscillator(); o.type='sawtooth'; o.frequency.setValueAtTime(f, now); o.frequency.exponentialRampToValueAtTime(f*0.5, now+0.4);
+                        const g = audioCtx.createGain(); g.gain.setValueAtTime(0.2, now); g.gain.linearRampToValueAtTime(0, now+0.4);
+                        o.connect(g); g.connect(sfxGain); o.start(now+i*0.05); o.stop(now+0.5);
+                    });
+                    break;
+            }
+        }
+
+        // --- MUSIC PLAYER ---
+        function playKick(time, vol, beatDur) { const osc = audioCtx.createOscillator(); osc.type = 'sine'; osc.frequency.setValueAtTime(150, time); osc.frequency.exponentialRampToValueAtTime(50, time + 0.1); const gain = audioCtx.createGain(); gain.gain.setValueAtTime(vol, time); gain.gain.exponentialRampToValueAtTime(0.01, time + 0.2); osc.connect(gain); gain.connect(bgmGain); osc.start(time); osc.stop(time + 0.2); }
+        function playSnare(time, vol, beatDur) { const noise = audioCtx.createBufferSource(); noise.buffer = createNoiseBuffer(); const filter = audioCtx.createBiquadFilter(); filter.type = 'highpass'; filter.frequency.value = 1500; const gain = audioCtx.createGain(); gain.gain.setValueAtTime(vol, time); gain.gain.exponentialRampToValueAtTime(0.01, time + 0.2); noise.connect(filter); filter.connect(gain); gain.connect(bgmGain); noise.start(time); }
+        function playBass(time, freq, beatDur, type='sawtooth', vol=0.25) { const osc = audioCtx.createOscillator(); osc.type = type; osc.frequency.value = freq; const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.setValueAtTime(600, time); filter.frequency.exponentialRampToValueAtTime(200, time + 0.1); const gain = audioCtx.createGain(); gain.gain.setValueAtTime(vol, time); gain.gain.linearRampToValueAtTime(0, time + 0.3); osc.connect(filter); filter.connect(gain); gain.connect(bgmGain); osc.start(time); osc.stop(time + 0.3); }
+        function playSynth(time, freq, beatDur) { const osc = audioCtx.createOscillator(); osc.type = 'square'; osc.frequency.value = freq; const filter = audioCtx.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = 2000; filter.Q.value = 2; const gain = audioCtx.createGain(); gain.gain.setValueAtTime(0.08, time); gain.gain.linearRampToValueAtTime(0, time + beatDur*2); const delay = audioCtx.createDelay(); delay.delayTime.value = beatDur * 0.75; const delayGain = audioCtx.createGain(); delayGain.gain.value = 0.4; osc.connect(filter); filter.connect(gain); gain.connect(delay); delay.connect(delayGain); delayGain.connect(bgmGain); osc.start(time); osc.stop(time + beatDur*2); }
+        function playPad(time, freqs, duration) { freqs.forEach(f => { const osc = audioCtx.createOscillator(); osc.type = 'triangle'; osc.frequency.value = f; const gain = audioCtx.createGain(); gain.gain.setValueAtTime(0, time); gain.gain.linearRampToValueAtTime(0.05, time + duration/4); gain.gain.linearRampToValueAtTime(0, time + duration); osc.connect(gain); gain.connect(bgmGain); osc.start(time); osc.stop(time + duration); }); }
+
+        function playArcadeTrack(beat, time, beatDur) {
+            const step = beat % 16; if(step%4===0) playKick(time, 0.5, beatDur); if(step%8===4) playSnare(time, 0.3, beatDur);
+            const bass = [65.41, 65.41, 98.00, 98.00, 116.54, 116.54, 87.31, 87.31]; if(step%2===0) playBass(time, bass[(step/2)%8], beatDur, 'sawtooth');
+            if(step===0) playSynth(time, 523.25, beatDur); if(step===3) playSynth(time, 659.25, beatDur); if(step===6) playSynth(time, 783.99, beatDur);
+            if(step===8) playSynth(time, 698.46, beatDur); if(step===11) playSynth(time, 587.33, beatDur); if(step===14) playSynth(time, 466.16, beatDur);
+        }
+        function playNightTrack(beat, time, beatDur) {
+            const step = beat % 32; if(step%8===0) playKick(time, 0.8, beatDur); if(step%16===8) playSnare(time, 0.4, beatDur);
+            const bass = [32.70, 32.70, 32.70, 32.70, 43.65, 43.65, 36.71, 36.71]; if(step%4===0) playBass(time, bass[(step/4)%8], beatDur, 'triangle', 0.4);
+            if(step===0) playPad(time, [261.63, 329.63, 392.00], beatDur*4); if(step===16) playPad(time, [349.23, 440.00, 523.25], beatDur * 4); 
+        }
+        function playPixelPartyTrack(beat, time, beatDur) {
+             const step = beat % 16; if(step%2===0) playKick(time, 0.6, beatDur); if(step%4===2) playSnare(time, 0.4, beatDur);
+             const bassNotes = [110.00, 130.81, 164.81, 130.81]; playBass(time, bassNotes[step % 4], beatDur, 'square', 0.2);
+             if (step % 8 === 0) playSynth(time, 880.00, beatDur); if (step % 8 === 3) playSynth(time, 659.25, beatDur); if (step % 8 === 6) playSynth(time, 1174.66, beatDur);
+        }
+        function playDiscoTrack(beat, time, beatDur) {
+            const step = beat % 16; if(step % 4 === 0) playKick(time, 0.6, beatDur); if(step % 8 === 4) playSnare(time, 0.4, beatDur); if(step % 4 === 2) playSnare(time, 0.2, beatDur); 
+            const bassRoot = [55.00, 55.00, 65.41, 73.42]; const root = bassRoot[Math.floor(step/4)];
+            if(step % 2 === 0) playBass(time, root, beatDur, 'sawtooth'); if(step % 2 === 1) playBass(time, root * 2, beatDur, 'sawtooth', 0.15); 
+            if(step === 0 || step === 6 || step === 12) playSynth(time, 440.00, beatDur); 
+        }
+        function playPlatformerTrack(beat, time, beatDur) {
+            const step = beat % 16; if(step % 8 === 0) playKick(time, 0.5, beatDur); if(step % 8 === 4) playSnare(time, 0.4, beatDur); if(step % 2 === 0) playSnare(time, 0.05, beatDur); 
+            if(step % 4 === 0) playBass(time, 130.81, beatDur, 'triangle'); if(step % 4 === 2) playBass(time, 98.00, beatDur, 'triangle'); 
+            const mel = [523.25, 0, 392.00, 0, 329.63, 0, 440.00, 0, 392.00, 0, 0, 329.63, 0, 0, 261.63, 0]; if(mel[step] > 0) playSynth(time, mel[step], beatDur);
+        }
+
+        const musicPlayer = {
+            currentTrack: 0, isPlaying: false, interval: null,
+            tracks: [
+                { name: "ARCADE MEMORY", bpm: 115, play: playArcadeTrack },
+                { name: "NIGHT CITY", bpm: 90, play: playNightTrack },
+                { name: "PIXEL PARTY", bpm: 130, play: playPixelPartyTrack },
+                { name: "NEON DISCO", bpm: 120, play: playDiscoTrack },
+                { name: "BLOCK HOP", bpm: 100, play: playPlatformerTrack }
+            ],
+            next() { this.currentTrack = (this.currentTrack + 1) % this.tracks.length; this.updateUI(); if (this.isPlaying) this.restart(); },
+            prev() { this.currentTrack = (this.currentTrack - 1 + this.tracks.length) % this.tracks.length; this.updateUI(); if (this.isPlaying) this.restart(); },
+            toggle() { if (this.isPlaying) this.pause(); else this.play(); },
+            play() {
+                this.isPlaying = true; document.getElementById('music-play-btn').className = 'fas fa-pause music-btn';
+                document.querySelector('.music-player-box').classList.add('music-playing'); this.startLoop();
+            },
+            pause() {
+                this.isPlaying = false; document.getElementById('music-play-btn').className = 'fas fa-play music-btn';
+                document.querySelector('.music-player-box').classList.remove('music-playing'); this.internalStop();
+            },
+            internalStop() { if (this.interval) clearInterval(this.interval); this.interval = null; },
+            restart() { this.internalStop(); this.startLoop(); },
+            start() { this.play(); },
+            startRandom() { this.currentTrack = Math.floor(Math.random() * this.tracks.length); this.updateUI(); this.play(); },
+            stop() { this.pause(); },
+            updateUI() { document.getElementById('music-title').textContent = this.tracks[this.currentTrack].name; },
+            startLoop() {
+                if(this.interval) clearInterval(this.interval);
+                const track = this.tracks[this.currentTrack], beatDur = 60 / track.bpm;
+                let beat = 0, nextNoteTime = audioCtx.currentTime;
+                this.interval = setInterval(() => {
+                    if(audioCtx.state === 'suspended') return;
+                    while (nextNoteTime < audioCtx.currentTime + 0.1) {
+                        track.play(beat, nextNoteTime, beatDur); nextNoteTime += beatDur / 2; beat++; 
+                    }
+                }, 25);
+            }
+        };
+
+        musicPlayer.updateUI();
+        showStartScreen();
+    </script>
+</body>
+</html>
